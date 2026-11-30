@@ -556,6 +556,15 @@
   }
 
   /* ---------- router ---------- */
+  /* ---------- analytics ----------
+   * Vercel Web Analytics 커스텀 이벤트 (Pro: 이벤트당 속성 최대 2개).
+   * 해시 주소(#/article/…)는 페이지뷰로 따로 잡히지 않으므로 화면 전환마다 이벤트를 보냄.
+   * 대시보드: Vercel → aving-kes → Analytics → Events
+   */
+  const track = (name, data) => {
+    try { window.va && window.va("event", { name, data }); } catch (_) { /* 분석 실패는 무시 */ }
+  };
+
   function route() {
     if (!DB) return;
     destroyHeroCells();
@@ -571,12 +580,15 @@
     if (a !== "article") document.title = SITE_TITLE;
 
     if (a === "article" && b) {
+      const s = items.find((x) => x.id === +b);
+      track("Article View", { story: s ? `${s.id} · ${s.t.slice(0, 90)}` : String(b), edition: s ? `KES ${s.y}` : "unknown" });
       renderArticle(+b);
     } else if (a === "edition" && b) {
       const y = +b;
       const e = meta.editions.find((x) => x.y === y);
       const topic = TOPICS.find(t => t.id === topicId);
       const editionItems = items.filter(s => s.y === y && (!topic || topic.ids.includes(s.id)));
+      track("Section View", { page: topic ? `KES ${y} · ${topic.label}` : `KES ${y}` });
       renderList({
         title: topic ? `${esc(topic.label)} · KES ${y}` : `KES ${y}`,
         desc: topic
@@ -588,18 +600,21 @@
         edition: y,
       });
     } else if (a === "awards") {
+      track("Section View", { page: "Innovation Awards" });
       renderList({
         title: "KES Innovation Awards",
         desc: "Products and technologies recognized by the KES Innovation Awards, as covered by AVING.",
         items: items.filter((s) => s.tags.includes("awards")),
       });
     } else if (a === "videos") {
+      track("Section View", { page: "Videos" });
       renderList({
         title: "KES on video",
         desc: "On-site interviews and product walk-throughs from the KES show floor at COEX.",
         items: items.filter((s) => s.yt),
       });
     } else if (a === "all") {
+      track("Section View", { page: "All stories" });
       renderList({
         title: "All KES stories",
         desc: `${items.length} stories across ${meta.editions.length} editions, newest first.`,
@@ -666,6 +681,7 @@
 
   /* ---------- video player ---------- */
   const openPlayer = (id) => {
+    track("Video Play", { video: id });
     $("#playerFrame").innerHTML =
       `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="YouTube video"></iframe>`;
     $("#player").hidden = false;
